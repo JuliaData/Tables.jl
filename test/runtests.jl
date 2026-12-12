@@ -261,6 +261,19 @@ Tables.materializer(::Type{<:CustomMaterializedRows}) = custom_materializer
     @test select(nt, :c, :a) == NamedTuple{(:c, :a)}(nt)
     @test select(rt, :a) == [(a=1,), (a=2,), (a=3,)]
 
+    mt = Tables.table([1 2; 3 4]; header=[:x, :y])
+    sink = Tables.materializer(mt)
+    @test sink === Tables.materializer(typeof(mt))
+    @test sink(mt) === mt
+    result = sink(Iterators.Stateful(rt))
+    @test result isa Tables.MatrixTable
+    @test Tables.columnnames(result) == [:a, :b, :c]
+    @test Tables.matrix(result) == Tables.matrix(rt)
+    @test Tables.columnnames(sink((;))) == Symbol[]
+    reordered = select(mt, :y, :x)
+    @test reordered isa Tables.MatrixTable
+    @test Tables.columntable(reordered) == (y=[2, 4], x=[1, 3])
+
     @test Tables.materializer(1) === Tables.columntable
 end
 
