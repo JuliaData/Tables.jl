@@ -53,6 +53,14 @@ getcolumn(m::MatrixTable, ::Type, col::Int, nm::Symbol) = getcolumn(m, col)
 getcolumn(m::MatrixTable, nm::Symbol) = getcolumn(m, getfield(m, :lookup)[nm])
 columnnames(m::MatrixTable) = names(m)
 
+materializer(::Type{<:MatrixTable}) = _matrixtable
+_matrixtable(x::MatrixTable) = x
+function _matrixtable(x)
+    # Share the columns between the data and header for single-pass row sources.
+    cols = Columns(x)
+    return table(matrix(cols); header=columnnames(cols))
+end
+
 """
     Tables.table(m::AbstractVecOrMat; [header])
 
@@ -61,9 +69,13 @@ Tables.jl interface.  (An `AbstractVector` is treated as a 1-column matrix.) Thi
 An optional keyword argument iterator `header` can be passed which will be converted to a
 `Vector{Symbol}` to be used as the column names. Note that no copy of the `AbstractVecOrMat`
 is made.
+
+The [`Tables.materializer`](@ref) for a `MatrixTable` returns an existing `MatrixTable`
+unchanged. For other table inputs, it preserves their column names and uses
+[`Tables.matrix`](@ref) to promote the columns to a common element type.
 """
 function table(m::AbstractVecOrMat; header=[Symbol("Column$i") for i = 1:size(m, 2)])
-    symbol_header = header isa Vector{Symbol} ? header : [Symbol(h) for h in header]
+    symbol_header = header isa Vector{Symbol} ? header : Symbol[Symbol(h) for h in header]
     if length(symbol_header) != size(m, 2)
         throw(ArgumentError("provided column names `header` length must match number of columns in matrix ($(size(m, 2)))"))
     end
